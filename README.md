@@ -19,8 +19,17 @@ repo) through its Cloudflare tunnel. The full design is in [docs/plan.md](docs/p
 | `pnpm build` | Production build |
 | `pnpm setup-secrets` | Prints a new `AGENT_SIGNING_KEY`, `SESSION_SECRET` and the agent's public key |
 | `pnpm dev-token` | Prints an agent access token from `.env.local`, for testing the agent with curl |
+| `pnpm hash-password` | Prints `OWNER_PASSWORD_HASH` for a password typed on stdin |
 
-Copy [.env.example](.env.example) to `.env.local` for local development. Never commit real values.
+## Local development
+
+Copy [.env.example](.env.example) to `.env.local` and fill it with `pnpm setup-secrets` and
+`pnpm hash-password`. Never commit real values. In `.env.local`, write every `$` in the password
+hash as `\$`: Next.js expands `$` even inside quotes, which would empty the hash.
+
+Without `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, `pnpm dev` keeps status, pairing
+codes and rate limits in memory (lost on restart). A production build refuses to run without them
+and answers 503.
 
 ## Next.js 16 notes
 

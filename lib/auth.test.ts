@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { GET } from "@/app/api/agent/token/route";
 import { AGENT_AUDIENCE, AGENT_TOKEN_TTL_SECONDS, issueAgentToken } from "@/lib/agent-token";
 import { createSessionToken, SESSION_COOKIE, verifySessionToken } from "@/lib/session";
+import { MemoryStore, setStoreForTesting } from "@/lib/store";
 
 const BASE_URL = "https://home.example.app";
 let publicKey: CryptoKey;
@@ -21,11 +22,13 @@ beforeEach(() => {
   vi.stubEnv("AGENT_SIGNING_KEY", privateJwk);
   vi.stubEnv("SESSION_SECRET", "s".repeat(40));
   vi.spyOn(console, "error").mockImplementation(() => {});
+  setStoreForTesting(new MemoryStore());
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+  setStoreForTesting(undefined);
 });
 
 describe("issueAgentToken", () => {
@@ -99,7 +102,7 @@ describe("GET /api/agent/token", () => {
   });
 
   it("returns a token for a signed-in owner", async () => {
-    const session = await createSessionToken({ user: "owner", version: 1 });
+    const session = await createSessionToken({ user: "owner", version: 0 });
     const res = await GET(request(`${SESSION_COOKIE}=${session}`));
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
@@ -109,7 +112,7 @@ describe("GET /api/agent/token", () => {
   });
 
   it("answers 503 when the server is not configured", async () => {
-    const session = await createSessionToken({ user: "owner", version: 1 });
+    const session = await createSessionToken({ user: "owner", version: 0 });
     vi.stubEnv("AGENT_SIGNING_KEY", "");
     const res = await GET(request(`${SESSION_COOKIE}=${session}`));
     expect(res.status).toBe(503);
