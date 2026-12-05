@@ -21,8 +21,10 @@ export async function POST(request: Request) {
   const limiter = getLimiters().login;
   if (!limiter) return error("not_configured", 503);
 
-  const { success, reset } = await limiter.limit(clientIp(request));
+  const ip = clientIp(request);
+  const { success, reset } = await limiter.limit(ip);
   if (!success) {
+    console.warn("Auth: login rate limit reached", { ip });
     const retryAfter = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
     return error("too_many_attempts", 429, { "Retry-After": String(retryAfter) });
   }
@@ -34,7 +36,12 @@ export async function POST(request: Request) {
   const result = await checkOwnerLogin(username, password, code);
   if (result === "not_configured") return error("not_configured", 503);
   if (result === "totp_required") return error("totp_required", 401);
-  if (result === "invalid") return error("invalid_credentials", 401);
+  if (result === "invalid") {
+    // Vercel keeps these in the function logs: the site's login audit trail.
+    console.warn("Auth: login failed", { ip });
+    return error("invalid_credentials", 401);
+  }
+  console.warn("Auth: login succeeded", { ip });
 
   const token = await createSessionToken({ user: username, version: await store.getSessionVersion() });
   if (!token) return error("not_configured", 503);
