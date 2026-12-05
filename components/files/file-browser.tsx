@@ -3,13 +3,14 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 
 import { useAgent } from "@/components/agent-provider";
 import { EntryGrid, EntryList, type EntryHandlers } from "@/components/files/entry-views";
 import { ConfirmSheet, DetailsSheet, joinTarget, MoveSheet, NameSheet } from "@/components/files/sheets";
-import { CloseIcon, DownloadIcon, GridIcon, ListIcon, MoveIcon, PlusIcon, RefreshIcon, RenameIcon, SearchIcon, TrashIcon } from "@/components/icons";
-import { buttonClass, inputClass } from "@/components/sheet";
+import { CameraIcon, CloseIcon, DownloadIcon, FolderIcon, GridIcon, ImageIcon, ListIcon, MoveIcon, PlusIcon, RefreshIcon, RenameIcon, SearchIcon, TrashIcon, UploadIcon } from "@/components/icons";
+import { buttonClass, inputClass, Sheet } from "@/components/sheet";
+import { useUploads } from "@/components/uploads/upload-provider";
 import { useToast } from "@/components/toast";
 import { TopBar } from "@/components/top-bar";
 import { errorMessage } from "@/lib/client/agent";
@@ -17,7 +18,7 @@ import { agentPathFromSegments, baseName, filesHref, joinPath, parentPath, split
 import { SORT_DIRS, SORT_KEYS, sortEntries, usePref, VIEW_MODES, type SortKey } from "@/lib/client/prefs";
 import type { Entry, Listing } from "@/lib/client/types";
 
-type Dialog = { kind: "mkdir" } | { kind: "rename"; entry: Entry } | { kind: "move"; paths: string[] } | { kind: "delete"; paths: string[] } | null;
+type Dialog = { kind: "add" } | { kind: "mkdir" } | { kind: "rename"; entry: Entry } | { kind: "move"; paths: string[] } | { kind: "delete"; paths: string[] } | null;
 
 export function FileBrowser() {
   const params = useParams<{ path?: string[] }>();
@@ -44,6 +45,11 @@ function FolderView({ path }: { path: string }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const uploads = useUploads();
+  const photoInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const listing = useInfiniteQuery({
     queryKey: ["files", path],
@@ -159,13 +165,43 @@ function FolderView({ path }: { path: string }) {
   const hasData = query ? search.data !== undefined : listing.data !== undefined;
   const listError = query ? search.error : listing.error;
 
+  function onPicked(files: FileList | null) {
+    if (files && files.length > 0) uploads.add(files, path);
+  }
+
+  const dropProps = canWrite
+    ? {
+        onDragOver: (e: DragEvent) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setDragging(true);
+        },
+        onDragLeave: (e: DragEvent) => {
+          if (e.currentTarget === e.target) setDragging(false);
+        },
+        onDrop: (e: DragEvent) => {
+          e.preventDefault();
+          setDragging(false);
+          onPicked(e.dataTransfer.files);
+        },
+      }
+    : {};
+
   function submitSearch(e: FormEvent) {
     e.preventDefault();
     setQuery(searchInput.trim());
   }
 
   return (
-    <div className="min-h-dvh pb-[calc(env(safe-area-inset-bottom)+6rem)]">
+    <div className="relative min-h-dvh pb-[calc(env(safe-area-inset-bottom)+6rem)]" {...dropProps}>
+      {dragging && (
+        <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-sky-600/15 ring-4 ring-sky-600 ring-inset">
+          <p className="rounded-xl bg-white px-4 py-3 text-sm font-medium shadow dark:bg-zinc-900">Drop to upload to this folder</p>
+        </div>
+      )}
+      <input ref={photoInput} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { onPicked(e.target.files); e.target.value = ""; }} />
+      <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onPicked(e.target.files); e.target.value = ""; }} />
+      <input ref={fileInput} type="file" multiple hidden onChange={(e) => { onPicked(e.target.files); e.target.value = ""; }} />
       <TopBar title={title} backHref={isTop ? undefined : filesHref(parentPath(path))}>
         <div className="mx-auto flex max-w-6xl items-center gap-1 px-2 pb-2">
           <nav aria-label="Breadcrumb" className="hidden min-w-0 flex-1 items-center gap-1 overflow-hidden text-sm sm:flex">
@@ -212,9 +248,14 @@ function FolderView({ path }: { path: string }) {
               <RefreshIcon />
             </button>
             {canWrite && (
-              <button className={`${buttonClass.secondary} ml-1 hidden h-10 items-center gap-1 sm:inline-flex`} onClick={() => setDialog({ kind: "mkdir" })}>
-                <PlusIcon size={18} /> New folder
-              </button>
+              <>
+                <button className={`${buttonClass.secondary} ml-1 hidden h-10 items-center gap-1 sm:inline-flex`} onClick={() => setDialog({ kind: "mkdir" })}>
+                  <PlusIcon size={18} /> New folder
+                </button>
+                <button className={`${buttonClass.primary} ml-1 hidden h-10 items-center gap-1 sm:inline-flex`} onClick={() => fileInput.current?.click()}>
+                  <UploadIcon size={18} /> Upload
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -294,8 +335,8 @@ function FolderView({ path }: { path: string }) {
       ) : (
         canWrite && (
           <button
-            aria-label="New folder"
-            onClick={() => setDialog({ kind: "mkdir" })}
+            aria-label="Add"
+            onClick={() => setDialog({ kind: "add" })}
             className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-40 grid size-14 place-items-center rounded-full bg-zinc-900 text-white shadow-lg sm:hidden dark:bg-zinc-100 dark:text-zinc-900"
           >
             <PlusIcon size={26} />
@@ -303,6 +344,14 @@ function FolderView({ path }: { path: string }) {
         )
       )}
 
+      <Sheet open={dialog?.kind === "add"} onClose={() => setDialog(null)} title="Add to this folder">
+        <div className="flex flex-col">
+          <AddOption icon={<ImageIcon />} label="Upload photos and videos" onClick={() => { setDialog(null); photoInput.current?.click(); }} />
+          <AddOption icon={<CameraIcon />} label="Take photo" onClick={() => { setDialog(null); cameraInput.current?.click(); }} />
+          <AddOption icon={<UploadIcon />} label="Upload files" onClick={() => { setDialog(null); fileInput.current?.click(); }} />
+          <AddOption icon={<FolderIcon />} label="New folder" onClick={() => setDialog({ kind: "mkdir" })} />
+        </div>
+      </Sheet>
       <NameSheet
         open={dialog?.kind === "mkdir"}
         title="New folder"
@@ -337,5 +386,14 @@ function FolderView({ path }: { path: string }) {
       />
       <DetailsSheet entry={details} onClose={() => setDetails(null)} downloadHref={(e) => (client && e.downloadUrl ? client.url(e.downloadUrl) : null)} />
     </div>
+  );
+}
+
+function AddOption({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button className="flex min-h-14 items-center gap-4 rounded-xl px-3 text-left text-base hover:bg-zinc-100 dark:hover:bg-zinc-800" onClick={onClick}>
+      {icon}
+      {label}
+    </button>
   );
 }

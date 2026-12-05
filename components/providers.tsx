@@ -5,6 +5,8 @@ import { useState, type ReactNode } from "react";
 
 import { AgentProvider } from "@/components/agent-provider";
 import { ToastProvider } from "@/components/toast";
+import { UploadPanel } from "@/components/uploads/upload-panel";
+import { UploadProvider } from "@/components/uploads/upload-provider";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -19,7 +21,12 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <AgentProvider>{children}</AgentProvider>
+        <AgentProvider>
+          <UploadProvider>
+            {children}
+            <UploadPanel />
+          </UploadProvider>
+        </AgentProvider>
       </ToastProvider>
     </QueryClientProvider>
   );

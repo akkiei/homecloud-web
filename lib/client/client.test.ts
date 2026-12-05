@@ -107,3 +107,36 @@ describe("AgentClient", () => {
     await expect(new AgentClient("https://x", fetchMock as typeof fetch).shares()).rejects.toMatchObject({ code: "signed_out" });
   });
 });
+
+describe("upload helpers", async () => {
+  const { nextToStart, rewriteUploadUrl, shouldRetry, uploadErrorMessage, uploadFingerprint } = await import("@/lib/client/uploads");
+  const item = (id: string, status: "queued" | "uploading" | "done") =>
+    ({ id, status, file: new File([], id), shareId: "photos", dir: "/photos", name: id, sent: 0, total: 0, speed: 0 }) as const;
+
+  it("keeps at most three uploads running", () => {
+    const items = [item("a", "uploading"), item("b", "queued"), item("c", "queued"), item("d", "queued"), item("e", "done")];
+    expect(nextToStart([...items])).toEqual(["b", "c"]);
+    expect(nextToStart([item("a", "uploading"), item("b", "uploading"), item("c", "uploading"), item("d", "queued")])).toEqual([]);
+  });
+
+  it("moves a stored upload to the new tunnel address", () => {
+    expect(rewriteUploadUrl("https://old-name.trycloudflare.com/api/v1/uploads/photos/abc123", "https://new-name.trycloudflare.com")).toBe(
+      "https://new-name.trycloudflare.com/api/v1/uploads/photos/abc123",
+    );
+    expect(rewriteUploadUrl("not a url", "https://x")).toBeNull();
+  });
+
+  it("fingerprints without the tunnel URL", () => {
+    const f = { name: "a.jpg", size: 10, lastModified: 5 };
+    expect(uploadFingerprint("photos", "/photos/2026", f)).toBe(uploadFingerprint("photos", "/photos/2026", { ...f }));
+    expect(uploadFingerprint("photos", "/photos/2026", f)).not.toBe(uploadFingerprint("photos", "/photos", f));
+  });
+
+  it("retries only errors that can change", () => {
+    expect(shouldRetry(undefined)).toBe(true);
+    expect(shouldRetry(503)).toBe(true);
+    expect(shouldRetry(423)).toBe(true);
+    for (const s of [400, 403, 404, 413, 507]) expect(shouldRetry(s), String(s)).toBe(false);
+    expect(uploadErrorMessage(507)).toMatch(/free space/);
+  });
+});
