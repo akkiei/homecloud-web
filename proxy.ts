@@ -11,11 +11,10 @@ export async function proxy(request: NextRequest) {
   const session = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
   if (session) return NextResponse.next();
   const login = new URL("/login", request.url);
-  const next = request.nextUrl.pathname + request.nextUrl.search;
-  if (next !== "/") login.searchParams.set("next", next);
+  login.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
   return NextResponse.redirect(login);
 }
 
 export const config = {
-  matcher: ["/", "/files/:path*", "/trash/:path*", "/settings/:path*"],
+  matcher: ["/files/:path*", "/trash/:path*", "/settings/:path*"],
 };
