@@ -17,6 +17,8 @@ repo) through its Cloudflare tunnel. The full design is in [docs/plan.md](docs/p
 | `pnpm dev` | Starts the dev server on http://localhost:3000 |
 | `pnpm check` | Lint, typecheck, tests |
 | `pnpm build` | Production build |
+| `pnpm setup-secrets` | Prints a new `AGENT_SIGNING_KEY`, `SESSION_SECRET` and the agent's public key |
+| `pnpm dev-token` | Prints an agent access token from `.env.local`, for testing the agent with curl |
 
 Copy [.env.example](.env.example) to `.env.local` for local development. Never commit real values.
 
