@@ -5,18 +5,27 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 
+import dynamic from "next/dynamic";
+
 import { useAgent } from "@/components/agent-provider";
 import { EntryGrid, EntryList, type EntryHandlers } from "@/components/files/entry-views";
 import { ConfirmSheet, DetailsSheet, joinTarget, MoveSheet, NameSheet } from "@/components/files/sheets";
 import { CameraIcon, CloseIcon, DownloadIcon, FolderIcon, GridIcon, ImageIcon, ListIcon, MoveIcon, PlusIcon, RefreshIcon, RenameIcon, SearchIcon, TrashIcon, UploadIcon } from "@/components/icons";
 import { buttonClass, inputClass, Sheet } from "@/components/sheet";
 import { useUploads } from "@/components/uploads/upload-provider";
+import { MediaViewer } from "@/components/viewers/media-viewer";
+import { PhotoViewer } from "@/components/viewers/photo-viewer";
 import { useToast } from "@/components/toast";
 import { TopBar } from "@/components/top-bar";
 import { errorMessage } from "@/lib/client/agent";
 import { agentPathFromSegments, baseName, filesHref, joinPath, parentPath, splitPath } from "@/lib/client/paths";
 import { SORT_DIRS, SORT_KEYS, sortEntries, usePref, VIEW_MODES, type SortKey } from "@/lib/client/prefs";
 import type { Entry, Listing } from "@/lib/client/types";
+
+// pdf.js is large; load it only when a PDF is opened.
+const PdfViewer = dynamic(() => import("@/components/viewers/pdf-viewer"), { ssr: false });
+
+type Viewer = { kind: "photo"; index: number } | { kind: "pdf"; entry: Entry } | { kind: "media"; entry: Entry } | null;
 
 type Dialog = { kind: "add" } | { kind: "mkdir" } | { kind: "rename"; entry: Entry } | { kind: "move"; paths: string[] } | { kind: "delete"; paths: string[] } | null;
 
@@ -42,6 +51,7 @@ function FolderView({ path }: { path: string }) {
   const [anchor, setAnchor] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [details, setDetails] = useState<Entry | null>(null);
+  const [viewer, setViewer] = useState<Viewer>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
@@ -100,9 +110,17 @@ function FolderView({ path }: { path: string }) {
       isTop ? (queryClient.getQueryData<{ shares: { id: string; readOnly: boolean }[] }>(["shares"])?.shares ?? []).filter((s) => s.readOnly).map((s) => `/${s.id}`) : [],
     ),
     onOpen: (e) => {
-      if (e.kind === "file") setDetails(e);
-      else router.push(filesHref(e.path));
+      if (e.kind !== "file") {
+        router.push(filesHref(e.path));
+        return;
+      }
+      const mime = e.mime ?? "";
+      if (client && e.thumbUrl && e.previewUrl) setViewer({ kind: "photo", index: photos.findIndex((p) => p.path === e.path) });
+      else if (client && mime === "application/pdf" && e.previewUrl) setViewer({ kind: "pdf", entry: e });
+      else if (client && (mime.startsWith("video/") || mime.startsWith("audio/")) && e.previewUrl) setViewer({ kind: "media", entry: e });
+      else setDetails(e);
     },
+    thumbUrl: (e) => (client && e.thumbUrl ? client.url(e.thumbUrl) : null),
     onToggle: (e, range) => {
       setSelected((prev) => {
         const next = new Set(prev);
@@ -134,8 +152,21 @@ function FolderView({ path }: { path: string }) {
     }
   }
 
+  const photos = entries.filter((e) => e.kind === "file" && e.thumbUrl && e.previewUrl);
   const selectedEntries = entries.filter((e) => selected.has(e.path));
   const singleFile = selectedEntries.length === 1 && selectedEntries[0]!.kind === "file" ? selectedEntries[0]! : null;
+
+  async function downloadZip(paths: string[]) {
+    try {
+      const name = paths.length === 1 ? baseName(paths[0]!) : (share?.name ?? "HomeCloud");
+      const { url } = await client!.zip(paths, name);
+      window.location.assign(client!.url(url));
+      setSelected(new Set());
+    } catch (err) {
+      console.error("Files: zip failed", err);
+      toast(errorMessage(err));
+    }
+  }
 
   async function moveTo(destDir: string, paths: string[]) {
     await run(async () => {
@@ -305,10 +336,17 @@ function FolderView({ path }: { path: string }) {
               <CloseIcon />
             </button>
             <span className="flex-1 text-sm font-medium">{selected.size} selected</span>
-            {singleFile?.downloadUrl && client && (
+            {singleFile?.downloadUrl && client ? (
               <a className={buttonClass.icon} aria-label="Download" href={client.url(singleFile.downloadUrl)}>
                 <DownloadIcon />
               </a>
+            ) : (
+              online &&
+              !isTop && (
+                <button className={buttonClass.icon} aria-label="Download as zip" onClick={() => void downloadZip([...selected])}>
+                  <DownloadIcon />
+                </button>
+              )
             )}
             {canWrite && (
               <>
@@ -384,6 +422,26 @@ function FolderView({ path }: { path: string }) {
         onClose={() => setDialog(null)}
         onConfirm={() => (dialog?.kind === "delete" ? trash(dialog.paths) : Promise.resolve())}
       />
+      {viewer?.kind === "photo" && client && photos.length > 0 && (
+        <PhotoViewer photos={photos} index={Math.max(0, viewer.index)} url={(r) => client.url(r)} onClose={() => setViewer(null)} onIndex={(i) => setViewer({ kind: "photo", index: i })} />
+      )}
+      {viewer?.kind === "pdf" && client && (
+        <PdfViewer
+          name={viewer.entry.name}
+          src={client.url(viewer.entry.previewUrl!)}
+          downloadHref={viewer.entry.downloadUrl ? client.url(viewer.entry.downloadUrl) : null}
+          onClose={() => setViewer(null)}
+        />
+      )}
+      {viewer?.kind === "media" && client && (
+        <MediaViewer
+          name={viewer.entry.name}
+          mime={viewer.entry.mime ?? ""}
+          src={client.url(viewer.entry.previewUrl!)}
+          downloadHref={viewer.entry.downloadUrl ? client.url(viewer.entry.downloadUrl) : null}
+          onClose={() => setViewer(null)}
+        />
+      )}
       <DetailsSheet entry={details} onClose={() => setDetails(null)} downloadHref={(e) => (client && e.downloadUrl ? client.url(e.downloadUrl) : null)} />
     </div>
   );

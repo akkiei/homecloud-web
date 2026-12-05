@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type MouseEvent, type PointerEvent } from "react";
+import { useRef, useState, type MouseEvent, type PointerEvent } from "react";
 
 import { CheckIcon, FolderIcon, LockIcon, MimeIcon, ShareIcon } from "@/components/icons";
 import { formatBytes, formatDate } from "@/lib/client/format";
@@ -89,7 +89,8 @@ function Check({ on, visible }: { on: boolean; visible: boolean }) {
 function Tile({ entry, h }: { entry: Entry; h: EntryHandlers }) {
   const press = usePress(entry, h);
   const on = h.selected.has(entry.path);
-  const thumb = h.thumbUrl?.(entry) ?? null;
+  const [failed, setFailed] = useState(false);
+  const thumb = failed ? null : (h.thumbUrl?.(entry) ?? null);
   return (
     <button
       type="button"
@@ -99,7 +100,7 @@ function Tile({ entry, h }: { entry: Entry; h: EntryHandlers }) {
     >
       {thumb ? (
         // eslint-disable-next-line @next/next/no-img-element -- signed URLs on the laptop, not optimisable by Next
-        <img src={thumb} alt="" loading="lazy" decoding="async" className="size-full bg-zinc-100 object-cover dark:bg-zinc-900" />
+        <img src={thumb} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="size-full bg-zinc-100 object-cover dark:bg-zinc-900" />
       ) : (
         <span className="flex size-full flex-col items-center justify-center gap-2 bg-zinc-100 p-2 dark:bg-zinc-900">
           <EntryIcon entry={entry} size={40} readOnly={h.readOnlyShares?.has(entry.path)} />
