@@ -138,6 +138,11 @@ export class AgentClient {
     return this.request<{ deleted: number }>("/trash/empty", { method: "POST", body: { ids } });
   }
 
+  /** Returns a signed link that downloads the selection as one zip file. */
+  zip(paths: string[], name: string) {
+    return this.request<{ url: string }>("/zip/sign", { method: "POST", body: { paths, name } });
+  }
+
   async health(timeoutMs = 5000): Promise<boolean> {
     try {
       const res = await this.fetchImpl(`${this.baseUrl}/api/v1/health`, {

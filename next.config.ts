@@ -5,13 +5,16 @@ const isDev = process.env.NODE_ENV !== "production";
 // The laptop is reached through a tunnel whose host changes on every start
 // (*.trycloudflare.com) or is the owner's own domain, so file traffic is
 // allowed to any https origin. Scripts stay same-origin.
+// In development the agent can run with -local-only on plain http.
+const devAgent = isDev ? " http://127.0.0.1:* http://localhost:*" : "";
+
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data: https:",
-  "media-src 'self' blob: https:",
-  `connect-src 'self' https:${isDev ? " http://127.0.0.1:* http://localhost:* ws:" : ""}`,
+  `img-src 'self' blob: data: https:${devAgent}`,
+  `media-src 'self' blob: https:${devAgent}`,
+  `connect-src 'self' https:${devAgent}${isDev ? " ws:" : ""}`,
   "worker-src 'self' blob:",
   "font-src 'self'",
   "object-src 'none'",

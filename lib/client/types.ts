@@ -11,6 +11,7 @@ export type Entry = {
   mime?: string;
   downloadUrl?: string;
   previewUrl?: string;
+  thumbUrl?: string;
 };
 
 export type ShareInfo = {
