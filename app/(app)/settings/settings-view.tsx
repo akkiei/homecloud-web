@@ -122,8 +122,8 @@ export function SettingsView() {
 
         <Section title="Pair laptop">
           <ol className="mb-3 list-decimal pl-5 text-sm text-zinc-600 dark:text-zinc-400">
-            <li>Start HomeCloud on the laptop and open its setup page.</li>
-            <li>Enter this site&apos;s address and the code below.</li>
+            <li>On the laptop, start HomeCloud. The setup page opens on first run; later, right-click the tray icon and choose Manage shared folders.</li>
+            <li>Enter this site&apos;s address and the code below, then choose Connect.</li>
           </ol>
           {pair && !expired ? (
             <div className="mb-3 rounded-xl bg-zinc-100 p-4 text-center dark:bg-zinc-900">
