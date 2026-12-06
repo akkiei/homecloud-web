@@ -1,6 +1,8 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
+import { redisConfigured } from "@/lib/store";
+
 export type LimitResult = { success: boolean; reset: number };
 
 export interface Limiter {
@@ -30,7 +32,7 @@ export class MemoryLimiter implements Limiter {
 const WINDOW_MINUTES = 15;
 
 function makeLimiter(prefix: string, max: number): Limiter | null {
-  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+  if (redisConfigured()) {
     return new Ratelimit({
       redis: Redis.fromEnv(),
       limiter: Ratelimit.slidingWindow(max, `${WINDOW_MINUTES} m`),

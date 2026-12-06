@@ -140,3 +140,19 @@ describe("upload helpers", async () => {
     expect(uploadErrorMessage(507)).toMatch(/free space/);
   });
 });
+
+describe("redisConfigured", async () => {
+  const { redisConfigured } = await import("@/lib/store");
+  it("accepts Upstash or Vercel KV variable names", () => {
+    const keys = ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_URL", "KV_REST_API_TOKEN"];
+    for (const k of keys) vi.stubEnv(k, "");
+    expect(redisConfigured()).toBe(false);
+    vi.stubEnv("KV_REST_API_URL", "https://x.upstash.io");
+    vi.stubEnv("KV_REST_API_TOKEN", "t");
+    expect(redisConfigured()).toBe(true);
+    vi.stubEnv("KV_REST_API_URL", "");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://x.upstash.io");
+    expect(redisConfigured()).toBe(true);
+    vi.unstubAllEnvs();
+  });
+});

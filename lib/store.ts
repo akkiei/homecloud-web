@@ -152,6 +152,18 @@ export class MemoryStore implements Store {
   }
 }
 
+/**
+ * True when Redis credentials are set, under either naming: Upstash's own
+ * (UPSTASH_REDIS_REST_*) or the KV_REST_API_* names that the Vercel
+ * Marketplace integration sets. Redis.fromEnv() reads both.
+ */
+export function redisConfigured(): boolean {
+  const env = process.env;
+  return Boolean(
+    (env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL) && (env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN),
+  );
+}
+
 let store: Store | null | undefined;
 
 /**
@@ -161,13 +173,13 @@ let store: Store | null | undefined;
  */
 export function getStore(): Store | null {
   if (store !== undefined) return store;
-  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+  if (redisConfigured()) {
     store = new UpstashStore(Redis.fromEnv());
   } else if (process.env.NODE_ENV !== "production") {
     console.warn("Store: Upstash credentials missing; using in-memory store (development only)");
     store = new MemoryStore();
   } else {
-    console.error("Store: UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required in production");
+    console.error("Store: Redis credentials (UPSTASH_REDIS_REST_* or KV_REST_API_*) are required in production");
     store = null;
   }
   return store;
