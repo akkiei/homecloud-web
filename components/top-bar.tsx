@@ -73,6 +73,9 @@ function AppMenu() {
           <Link href="/settings" className={item} onClick={() => setOpen(false)}>
             Settings
           </Link>
+          <a href="/how-it-works.html" className={item} onClick={() => setOpen(false)}>
+            How it works
+          </a>
           <button className={item} onClick={signOut}>
             Sign out
           </button>

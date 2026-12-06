@@ -12,8 +12,8 @@ async function main() {
   const rl = createInterface({ input: process.stdin, output: process.stderr, terminal: true });
   const password = await rl.question("Password: ");
   rl.close();
-  if (password.length < 12) {
-    console.error("Use at least 12 characters.");
+  if (password.length < 8) {
+    console.error("Use at least 8 characters.");
     process.exit(1);
   }
   const hash = await hashPassword(password);

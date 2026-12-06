@@ -16,5 +16,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/files/:path*", "/trash/:path*", "/settings/:path*"],
+  matcher: ["/files/:path*", "/trash/:path*", "/settings/:path*", "/how-it-works.html"],
 };
