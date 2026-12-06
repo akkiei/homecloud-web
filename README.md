@@ -38,8 +38,11 @@ agent's README). Development builds then accept its `http://127.0.0.1:8787` addr
 
 1. Import this repo in Vercel (framework: Next.js) and pick a free subdomain, such as
    `homecloud-you.vercel.app`.
-2. Add the **Upstash Redis** integration from the Vercel Marketplace (free plan). It fills in
-   `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+2. Add Redis: in the project, open **Storage → Create Database** and pick the Upstash Redis option
+   from the Marketplace (free plan). It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`. If you
+   can't find it, create a free database at [console.upstash.com](https://console.upstash.com)
+   and add its REST URL and token as `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+   The site accepts either pair.
 3. Locally, run `pnpm setup-secrets` and `pnpm hash-password`. In Vercel → Settings →
    Environment Variables, set:
 
